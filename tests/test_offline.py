@@ -142,7 +142,8 @@ def agent_turn(history, user):
             name = tc["function"]["name"]
             used.append(name)
             result = harness("tool", files[name], json.loads(tc["function"]["arguments"])["input"])
-            msgs.append({"role": "tool", "tool_call_id": tc["id"], "content": result})
+            # same envelope n8n's AI Agent sends back to the model
+            msgs.append({"role": "tool", "tool_call_id": tc["id"], "content": json.dumps([{"response": result}])})
     raise AssertionError("agent did not finish")
 
 
@@ -165,3 +166,4 @@ def test_chatbot_conversation():
 def test_chatbot_unknown_question_offers_human():
     reply, used = agent_turn([], "Do you insure boats?")
     assert used == ["search_knowledge_base"] and "connect you" in reply
+    assert "NO_MATCH" not in reply and '"response"' not in reply

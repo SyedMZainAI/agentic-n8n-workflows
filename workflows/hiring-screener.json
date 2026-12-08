@@ -6,8 +6,8 @@
     {
       "parameters": {
         "content": "## 1. Intake\nApplications arrive from the careers page / ATS as JSON.\nInvalid requests get a **400** with the reason.",
-        "height": 520,
-        "width": 640,
+        "height": 780,
+        "width": 680,
         "color": 7
       },
       "id": "92b6f800-1e17-5d27-9c81-d48123ee7fb5",
@@ -15,15 +15,15 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -60,
-        -260
+        -80,
+        -420
       ]
     },
     {
       "parameters": {
         "content": "## 2. AI screening\nThe model reads the CV and extracts **evidence** per must-have skill.\nOutput is forced into a fixed JSON schema.\nProtected characteristics are ignored.",
-        "height": 720,
-        "width": 380,
+        "height": 780,
+        "width": 400,
         "color": 5
       },
       "id": "0984ce93-2bf4-5b4c-a406-6f86fb40f863",
@@ -31,15 +31,15 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        600,
-        -260
+        620,
+        -420
       ]
     },
     {
       "parameters": {
         "content": "## 3. Decide & route\nScoring rules live in **code**, not in the prompt: auditable and identical for every candidate.\n\n* **Shortlist** → interview invite\n* **Human review** → recruiter queue\n* **Reject** → queued for recruiter sign-off, never sent automatically\n\n_Gmail / Slack steps are disabled until you add your own credentials._",
-        "height": 720,
-        "width": 900,
+        "height": 780,
+        "width": 820,
         "color": 4
       },
       "id": "c2cf0236-bbdf-5952-b924-2535adb66415",
@@ -47,8 +47,8 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1000,
-        -260
+        1040,
+        -420
       ]
     },
     {
@@ -130,8 +130,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        660,
-        200
+        440,
+        220
       ]
     },
     {
@@ -152,7 +152,7 @@
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.9,
       "position": [
-        660,
+        700,
         0
       ]
     },
@@ -172,7 +172,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.2,
       "position": [
-        640,
+        680,
         220
       ],
       "credentials": {
@@ -191,7 +191,7 @@
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.3,
       "position": [
-        820,
+        880,
         220
       ]
     },
@@ -204,7 +204,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1040,
+        1100,
         0
       ]
     },
@@ -221,8 +221,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        1280,
-        -140
+        1340,
+        -160
       ]
     },
     {
@@ -310,8 +310,8 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        1280,
-        80
+        1340,
+        100
       ]
     },
     {
@@ -327,8 +327,8 @@
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
       "position": [
-        1560,
-        -60
+        1640,
+        -100
       ],
       "disabled": true
     },
@@ -348,7 +348,7 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.3,
       "position": [
-        1560,
+        1640,
         100
       ],
       "disabled": true
@@ -369,8 +369,8 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.3,
       "position": [
-        1560,
-        260
+        1640,
+        300
       ],
       "disabled": true
     }

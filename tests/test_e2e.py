@@ -70,3 +70,10 @@ def test_chatbot_conversation_with_memory_and_tools():
     assert "Approved" in r["output"], r
     status, r = send("Can I speak to a real person?")
     assert "HND-" in r["output"], r
+
+
+def test_chatbot_unknown_question_offers_a_human():
+    sid = "e2e-" + uuid.uuid4().hex[:8]
+    status, r = post(chat_url(), {"action": "sendMessage", "sessionId": sid, "chatInput": "Do you insure boats?"})
+    assert status == 200
+    assert "connect you" in r["output"] and "NO_MATCH" not in r["output"] and '"response"' not in r["output"], r

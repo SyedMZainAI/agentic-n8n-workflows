@@ -16,13 +16,15 @@ and a **website chatbot** (AI agent with memory and tools).
 > This repo is a **public demo re-implementation** of the same designs, written so anyone can import and run them.
 > All candidates, policies, claims and the company "Cedarline Insurance" are **fictional**.
 
-<!-- DEMO -->
+![Demo](docs/demo.gif)
+
+▶️ [Full demo video (MP4)](docs/demo.mp4) · all screenshots below come from a **real n8n run** in GitHub Actions
 
 ## The workflows
 
 ### 1. AI Hiring Screener: `workflows/hiring-screener.json`
 
-<!-- CANVAS-HIRING -->
+![Hiring screener in n8n](docs/canvas-hiring.png)
 
 **Webhook → validate → LLM extracts evidence → rule-based score → route**
 
@@ -36,7 +38,12 @@ and a **website chatbot** (AI agent with memory and tools).
 
 ### 2. AI Insurance Claim Analyzer: `workflows/insurance-claim-analyzer.json`
 
-<!-- CANVAS-CLAIMS -->
+![Claim analyzer in n8n](docs/canvas-claims.png)
+
+<details><summary>A successful execution (green = the path the claim took)</summary>
+
+![Claim execution](docs/execution-claims.png)
+</details>
 
 **Webhook → policy rules → LLM reads the claim → risk + payout → route**
 
@@ -50,7 +57,7 @@ and a **website chatbot** (AI agent with memory and tools).
 
 ### 3. AI Website Chatbot: `workflows/website-chatbot.json`
 
-<!-- CANVAS-CHATBOT -->
+![Website chatbot in n8n](docs/canvas-chatbot.png)
 
 **Chat trigger → AI Agent + memory + 3 tools**
 
@@ -59,6 +66,12 @@ and a **website chatbot** (AI agent with memory and tools).
 - `create_handoff_ticket`: hands over to a human for complaints, cancellations, or anything the FAQ can't answer.
 - Window memory keeps each visitor's last 10 messages. It works with n8n's embeddable chat widget or any front end
   (the demo portal uses the chat webhook directly).
+
+### Demo portal
+
+| Hiring screener | Claim analyzer | Chatbot |
+|---|---|---|
+| ![](docs/portal-hiring.png) | ![](docs/portal-claims.png) | ![](docs/portal-chatbot.png) |
 
 ## Run it (one command)
 

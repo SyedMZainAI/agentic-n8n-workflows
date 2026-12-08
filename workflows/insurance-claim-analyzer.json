@@ -6,8 +6,8 @@
     {
       "parameters": {
         "content": "## 1. Intake + policy rules\nDeterministic checks first: policy found and active on the incident date, early loss after policy start, claim frequency, late reporting.",
-        "height": 560,
-        "width": 640,
+        "height": 840,
+        "width": 680,
         "color": 7
       },
       "id": "92b6f800-1e17-5d27-9c81-d48123ee7fb5",
@@ -15,15 +15,15 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -60,
-        -300
+        -80,
+        -480
       ]
     },
     {
       "parameters": {
         "content": "## 2. AI analysis\nThe model reads the free-text description: claim type, itemised amounts, contradictions, red flags, missing documents and follow-up questions.",
-        "height": 760,
-        "width": 380,
+        "height": 840,
+        "width": 400,
         "color": 5
       },
       "id": "0984ce93-2bf4-5b4c-a406-6f86fb40f863",
@@ -31,15 +31,15 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        600,
-        -300
+        620,
+        -480
       ]
     },
     {
       "parameters": {
         "content": "## 3. Triage\nRisk score = policy-rule weights + AI red flags. Payout estimate = min(claim, cover limit) − deductible.\n\n* **Fast track** → approve & pay (low risk, ≤ $5k, complete)\n* **Adjuster review** → claims team\n* **SIU referral** → fraud investigators\n* **Coverage review** → humans confirm before any denial\n\n_Integration steps are disabled until you add credentials._",
-        "height": 760,
-        "width": 960,
+        "height": 1100,
+        "width": 820,
         "color": 4
       },
       "id": "7ba2fc14-9559-5d3c-aa39-cf84b086b64c",
@@ -47,8 +47,8 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1000,
-        -300
+        1040,
+        -480
       ]
     },
     {
@@ -130,7 +130,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        660,
+        440,
         220
       ]
     },
@@ -152,7 +152,7 @@
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.9,
       "position": [
-        660,
+        700,
         0
       ]
     },
@@ -172,8 +172,8 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.2,
       "position": [
-        640,
-        240
+        680,
+        220
       ],
       "credentials": {
         "openAiApi": {
@@ -191,8 +191,8 @@
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.3,
       "position": [
-        820,
-        240
+        880,
+        220
       ]
     },
     {
@@ -204,7 +204,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1040,
+        1100,
         0
       ]
     },
@@ -221,7 +221,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        1280,
+        1340,
         -160
       ]
     },
@@ -334,8 +334,8 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        1280,
-        80
+        1340,
+        120
       ]
     },
     {
@@ -352,8 +352,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1580,
-        -100
+        1640,
+        -140
       ],
       "disabled": true
     },
@@ -373,7 +373,7 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.3,
       "position": [
-        1580,
+        1640,
         60
       ],
       "disabled": true
@@ -391,8 +391,8 @@
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
       "position": [
-        1580,
-        220
+        1640,
+        260
       ],
       "disabled": true
     },
@@ -412,8 +412,8 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.3,
       "position": [
-        1580,
-        380
+        1640,
+        460
       ],
       "disabled": true
     }

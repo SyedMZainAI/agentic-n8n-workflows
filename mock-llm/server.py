@@ -182,6 +182,21 @@ def claims(prompt: str) -> dict:
 
 
 # ----------------------------------------------------------------------------- chatbot (tool calling)
+def unwrap_tool_result(text: str) -> str:
+    """n8n returns tool output as JSON like [{"response": "..."}]; take the text out."""
+    try:
+        data = json.loads(text)
+    except (ValueError, TypeError):
+        return text
+    if isinstance(data, list) and data:
+        data = data[0]
+    if isinstance(data, dict):
+        for key in ("response", "output", "text", "result"):
+            if isinstance(data.get(key), str):
+                return data[key]
+    return text if not isinstance(data, str) else data
+
+
 def tool_param(tools, name):
     for t in tools or []:
         f = t.get("function", {})
@@ -216,7 +231,7 @@ def chatbot(messages, tools) -> dict:
     user = users[-1] if users else ""
 
     if last.get("role") == "tool":
-        result = text_of(last)
+        result = unwrap_tool_result(text_of(last))
         actual = next((tc["function"]["name"] for m in reversed(messages) if m.get("role") == "assistant"
                        for tc in (m.get("tool_calls") or []) if tc.get("id") == last.get("tool_call_id")), "")
         name = next((k for k, v in names.items() if v == actual), actual)
