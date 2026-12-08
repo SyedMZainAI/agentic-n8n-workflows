@@ -4,6 +4,8 @@ x-n8n-env: &n8n-env
   N8N_DIAGNOSTICS_ENABLED: "false"
   N8N_PERSONALIZATION_ENABLED: "false"
   N8N_SECURE_COOKIE: "false"
+  # setup and n8n must share the key that encrypts stored credentials (set your own in .env)
+  N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:-demo-only-change-me-0f8c2a7e}
   GENERIC_TIMEZONE: ${TZ:-UTC}
   WEBHOOK_URL: http://localhost:8080/
   OPENAI_API_KEY: ${OPENAI_API_KEY:-}
