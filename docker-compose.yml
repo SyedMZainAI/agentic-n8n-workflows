@@ -14,7 +14,11 @@ x-n8n-env: &n8n-env
 services:
   setup:
     image: n8nio/n8n:${N8N_VERSION:-latest}
-    environment: *n8n-env
+    environment:
+      <<: *n8n-env
+      # one-off CLI commands can't seed n8n 3.x rotating keys on a fresh install, so the
+      # import writes credentials in the legacy format (the server reads both formats)
+      N8N_ENV_FEAT_ENCRYPTION_KEY_ROTATION: "false"
     entrypoint: ["/bin/sh", "/scripts/setup.sh"]
     volumes:
       - n8n_data:/home/node/.n8n
