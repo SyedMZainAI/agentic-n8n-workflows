@@ -97,13 +97,12 @@
     },
     {
       "parameters": {
-        "name": "search_knowledge_base",
         "description": "Search Cedarline's help centre / FAQ. Input: the customer's question in plain words.",
         "language": "javaScript",
         "jsCode": "// Tool: search_knowledge_base  (input: the customer's question)\n// A small keyword-ranked FAQ for the fictional \"Cedarline Insurance\". In production this\n// is a vector store / help-centre search; the agent only sees the returned text.\nconst KB = [\n  { q: 'opening hours contact phone email support', a: 'Our support team is available Monday to Friday, 9:00-18:00, and Saturday 10:00-14:00. Phone: 0800 555 0199 (demo number). Email: help@cedarline.example.' },\n  { q: 'how to file make submit a claim start claim', a: 'You can file a claim 24/7 from the website (Claims > New claim) or by phone. Have your policy number, the incident date, photos of the damage and any receipts ready. Most claims get a first response within 2 business days.' },\n  { q: 'documents needed photos receipts police report evidence', a: 'For most claims we need photos of the damage, receipts or proof of ownership for items over $500, and a police report number for theft or vandalism.' },\n  { q: 'home insurance cover covered water leak burst pipe flood storm fire theft', a: 'Home cover includes fire, theft, storm and sudden water damage such as burst pipes. Gradual leaks, wear and tear, and flooding from rivers are not covered unless you added the Flood extension.' },\n  { q: 'car auto motor insurance collision accident windscreen roadside', a: 'Auto cover includes collisions, theft, fire and storm damage. Windscreen repair has no excess. Roadside assistance is included on the Plus plan.' },\n  { q: 'price cost premium quote how much monthly expensive cheap', a: 'Home cover starts from $18/month and Auto from $34/month, depending on your details. I can pass you to our sales team for an exact quote.' },\n  { q: 'cancel cancellation refund cooling off', a: 'You can cancel within 14 days for a full refund (cooling-off period). After that, we refund unused premium minus a $25 admin fee.' },\n  { q: 'excess deductible what is', a: 'The excess (deductible) is the part of each claim you pay yourself. It is shown on your policy schedule; standard Home excess is $500 and Auto is $750.' },\n  { q: 'how long payment paid payout time claim take', a: 'Simple claims under $5,000 are often approved within 48 hours. Larger claims are assigned to an adjuster and usually settled within 10 business days after we have all documents.' },\n  { q: 'change address update details add driver', a: 'You can update your address, contact details or add a driver from My Account > Policy details. Some changes may adjust your premium.' },\n];\nconst STOP = new Set(['you', 'your', 'the', 'and', 'for', 'what', 'does', 'how', 'can', 'are', 'with', 'this',\n  'that', 'have', 'from', 'about', 'my', 'is', 'do', 'any', 'there', 'please', 'want', 'need', 'know', 'tell', 'insurance', 'insure', 'insured', 'policy', 'get']);\nconst words = (String(query).toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !STOP.has(w));\n// whole-word match on a 5-letter stem, so \"pipes\" finds \"pipe\" but \"you\" never matches \"payout\"\nconst stem = (w) => w.slice(0, 5);\nconst scored = KB.map((e) => {\n  const keys = e.q.split(' ').map(stem);\n  return { e, s: words.filter((w) => keys.includes(stem(w))).length };\n})\n  .filter((x) => x.s > 0)\n  .sort((a, b) => b.s - a.s)\n  .slice(0, 2);\nif (!scored.length) return 'NO_MATCH: The knowledge base has no answer for this. Offer to connect the customer with a person.';\nreturn scored.map((x) => x.e.a).join('\\n');\n"
       },
-      "id": "950344b3-608d-5baa-81c0-ef37edac0099",
-      "name": "Tool: knowledge base",
+      "id": "0b6e7c30-494b-5c0c-ab44-9a40d0a9e9c8",
+      "name": "search_knowledge_base",
       "type": "@n8n/n8n-nodes-langchain.toolCode",
       "typeVersion": 1.3,
       "position": [
@@ -113,13 +112,12 @@
     },
     {
       "parameters": {
-        "name": "check_claim_status",
         "description": "Look up the status of an insurance claim. Input: the claim number, e.g. CLM-100231.",
         "language": "javaScript",
         "jsCode": "// Tool: check_claim_status  (input: a claim number like CLM-100231)\n// Fictional claims table; in production this calls the claims system API.\nconst CLAIMS = {\n  'CLM-100231': { status: 'Approved', detail: 'Payment of $1,240.00 is scheduled for 12 December.', updated: '2026-12-06' },\n  'CLM-100245': { status: 'With adjuster', detail: 'An adjuster has been assigned and will contact you within 2 business days.', updated: '2026-12-05' },\n  'CLM-100262': { status: 'Waiting for documents', detail: 'We still need photos of the damage and the repair estimate.', updated: '2026-12-04' },\n};\nconst id = (String(query).toUpperCase().match(/CLM-\\d{4,}/) ?? [])[0];\nif (!id) return 'Ask the customer for their claim number (format CLM-123456).';\nconst c = CLAIMS[id];\nif (!c) return `No claim found with number ${id}. Ask the customer to double-check it.`;\nreturn `Claim ${id}: ${c.status}. ${c.detail} (last updated ${c.updated})`;\n"
       },
-      "id": "ebf3eb07-18f8-5d09-9048-2d2eadaaf5c1",
-      "name": "Tool: claim status",
+      "id": "474f4aa6-aaa5-59fe-89e0-3867f9187948",
+      "name": "check_claim_status",
       "type": "@n8n/n8n-nodes-langchain.toolCode",
       "typeVersion": 1.3,
       "position": [
@@ -129,13 +127,12 @@
     },
     {
       "parameters": {
-        "name": "create_handoff_ticket",
         "description": "Create a ticket so a human agent contacts the customer. Input: a one-line summary of what the customer needs.",
         "language": "javaScript",
         "jsCode": "// Tool: create_handoff_ticket  (input: short summary of what the customer needs)\n// Creates a ticket for a human agent. In production this posts to the helpdesk\n// (e.g. Zendesk / HubSpot / Slack); here it returns a ticket number.\nconst ticket = 'HND-' + Math.floor(10000 + Math.random() * 90000);\nconst summary = String(query).slice(0, 300);\nreturn `Ticket ${ticket} created for our support team with this summary: \"${summary}\". ` +\n  'A person from the team will contact the customer within 1 business day (Mon-Fri 9:00-18:00). ' +\n  'Tell the customer the ticket number.';\n"
       },
-      "id": "c4dd07a2-5112-5e9b-92d5-1575c384043c",
-      "name": "Tool: human handoff",
+      "id": "abd1ce87-d49e-5d51-9395-8bb10d61fcbb",
+      "name": "create_handoff_ticket",
       "type": "@n8n/n8n-nodes-langchain.toolCode",
       "typeVersion": 1.3,
       "position": [
@@ -178,7 +175,7 @@
         ]
       ]
     },
-    "Tool: knowledge base": {
+    "search_knowledge_base": {
       "ai_tool": [
         [
           {
@@ -189,7 +186,7 @@
         ]
       ]
     },
-    "Tool: claim status": {
+    "check_claim_status": {
       "ai_tool": [
         [
           {
@@ -200,7 +197,7 @@
         ]
       ]
     },
-    "Tool: human handoff": {
+    "create_handoff_ticket": {
       "ai_tool": [
         [
           {

@@ -126,7 +126,7 @@ def agent_turn(history, user):
     agent = next(n for n in wf["nodes"] if n["name"] == "AI Agent")
     tools = [n for n in wf["nodes"] if n["type"].endswith("toolCode")]
     files = {"search_knowledge_base": "search_kb", "check_claim_status": "claim_status", "create_handoff_ticket": "handoff"}
-    spec = [{"type": "function", "function": {"name": t["parameters"]["name"], "description": t["parameters"]["description"],
+    spec = [{"type": "function", "function": {"name": t["name"], "description": t["parameters"]["description"],
                                               "parameters": {"type": "object", "properties": {"input": {"type": "string"}}}}}
             for t in tools]
     msgs = [{"role": "system", "content": agent["parameters"]["options"]["systemMessage"]}] + history + [{"role": "user", "content": user}]

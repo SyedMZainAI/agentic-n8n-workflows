@@ -46,6 +46,8 @@ services:
   mock-llm:
     image: python:3.12-alpine
     command: ["python", "/app/server.py"]
+    environment:
+      MOCK_LLM_LOG: "1"
     volumes:
       - ./mock-llm:/app:ro
 

@@ -257,11 +257,11 @@ def chatbot():
         "- Never ask for passwords or full card numbers.\n"
         "- Keep answers short and friendly (2-4 sentences).")
     tools = [
-        ("Tool: knowledge base", "search_knowledge_base",
+        ("search_knowledge_base", "search_knowledge_base",
          "Search Cedarline's help centre / FAQ. Input: the customer's question in plain words.", "chatbot/search_kb.js", (760, 260)),
-        ("Tool: claim status", "check_claim_status",
+        ("check_claim_status", "check_claim_status",
          "Look up the status of an insurance claim. Input: the claim number, e.g. CLM-100231.", "chatbot/claim_status.js", (920, 260)),
-        ("Tool: human handoff", "create_handoff_ticket",
+        ("create_handoff_ticket", "create_handoff_ticket",
          "Create a ticket so a human agent contacts the customer. Input: a one-line summary of what the customer needs.", "chatbot/handoff.js", (1080, 260)),
     ]
     N = [
@@ -280,9 +280,10 @@ def chatbot():
     link(C, "When chat message received", "AI Agent")
     link(C, "OpenAI Chat Model", "AI Agent", kind="ai_languageModel")
     link(C, "Conversation memory", "AI Agent", kind="ai_memory")
-    for title, tname, desc, src, pos in tools:
+    for title, _tname, desc, src, pos in tools:
         N.append(node(title, "@n8n/n8n-nodes-langchain.toolCode", 1.3, pos,
-                      {"name": tname, "description": desc, "language": "javaScript", "jsCode": js(src)}))
+                      # n8n >= 1.2 of the Code tool names the tool after the node title
+                      {"description": desc, "language": "javaScript", "jsCode": js(src)}))
         link(C, title, "AI Agent", kind="ai_tool")
     return workflow("WebsiteChatbot01", "AI Website Chatbot", N, C,
                     "Customer-service AI agent with memory and tools (FAQ search, claim status, human handoff), embeddable on any website.")

@@ -191,16 +191,35 @@ def tool_param(tools, name):
     return "input"
 
 
+TOOL_KEYS = {"search_knowledge_base": ("knowledge", "faq", "search"), "check_claim_status": ("status",),
+             "create_handoff_ticket": ("handoff", "human", "ticket")}
+
+
+def resolve_tools(tools) -> dict:
+    """Map our logical tool names to whatever names the workflow gave them."""
+    found = {}
+    for t in tools or []:
+        f = t.get("function", {})
+        text = (f.get("name", "") + " " + f.get("description", "")).lower()
+        for logical, keys in TOOL_KEYS.items():
+            if logical not in found and any(k in text for k in keys):
+                found[logical] = f.get("name")
+                break
+    return found
+
+
 def chatbot(messages, tools) -> dict:
-    tool_names = [t.get("function", {}).get("name") for t in tools or []]
+    names = resolve_tools(tools)
+    tool_names = list(names)
     last = messages[-1]
     users = [text_of(m) for m in messages if m.get("role") == "user"]
     user = users[-1] if users else ""
 
     if last.get("role") == "tool":
         result = text_of(last)
-        name = next((tc["function"]["name"] for m in reversed(messages) if m.get("role") == "assistant"
-                     for tc in (m.get("tool_calls") or []) if tc.get("id") == last.get("tool_call_id")), "")
+        actual = next((tc["function"]["name"] for m in reversed(messages) if m.get("role") == "assistant"
+                       for tc in (m.get("tool_calls") or []) if tc.get("id") == last.get("tool_call_id")), "")
+        name = next((k for k, v in names.items() if v == actual), actual)
         if name == "check_claim_status":
             return {"content": result.split(" (last updated")[0] + ". Anything else I can help with?"}
         if name == "create_handoff_ticket":
@@ -229,7 +248,8 @@ def chatbot(messages, tools) -> dict:
     return {"content": "Could you tell me a bit more about what you need?"}
 
 
-def call(name, tools, value):
+def call(logical, tools, value):
+    name = resolve_tools(tools).get(logical, logical)
     return {"tool_calls": [{"id": "call_" + uuid.uuid4().hex[:12], "type": "function",
                             "function": {"name": name, "arguments": json.dumps({tool_param(tools, name): value})}}]}
 
@@ -292,6 +312,8 @@ class Handler(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(length) or b"{}")
         if not self.path.rstrip("/").endswith("/chat/completions"):
             return self._json(404, {"error": {"message": f"{self.path} not supported in demo mode"}})
+        if os.environ.get("MOCK_LLM_LOG"):
+            print("request tools:", [t.get("function", {}).get("name") for t in body.get("tools") or []], flush=True)
         try:
             msg = respond(body)
         except Exception as exc:  # never crash the workflow because of the mock
