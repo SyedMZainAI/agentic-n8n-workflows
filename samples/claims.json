@@ -1,0 +1,50 @@
+[
+  {
+    "label": "Small, clean water-damage claim",
+    "expected_route": "fast_track",
+    "claim": {
+      "policy_number": "POL-1001",
+      "claimant_name": "Ayesha Khan",
+      "incident_date": "2026-11-28",
+      "reported_date": "2026-11-29",
+      "claimed_amount": 1850,
+      "description": "A pipe under the kitchen sink burst overnight and water spread across the kitchen floor. The plumber fixed the pipe the next morning. Damaged: kitchen cabinet base unit $1,200 and laminate flooring $650. I have attached photos of the damage and the plumber's invoice."
+    }
+  },
+  {
+    "label": "Car collision, other party details missing",
+    "expected_route": "adjuster_review",
+    "claim": {
+      "policy_number": "POL-2002",
+      "claimant_name": "Daniel Ortiz",
+      "incident_date": "2026-12-01",
+      "reported_date": "2026-12-02",
+      "claimed_amount": 6400,
+      "description": "I was rear-ended at a red light on Main Street. The rear bumper and boot lid are damaged and the parking sensors no longer work. Repair estimate: rear bumper $3,900 and boot lid $2,500. Photos of the car are attached."
+    }
+  },
+  {
+    "label": "Theft with several red flags",
+    "expected_route": "siu_referral",
+    "claim": {
+      "policy_number": "POL-4004",
+      "claimant_name": "Omar Siddiqui",
+      "incident_date": "2026-11-20",
+      "reported_date": "2026-12-27",
+      "claimed_amount": 14800,
+      "description": "Someone broke in while we were away and took electronics. Stolen: a laptop $3,800, a camera $4,500 and a watch $6,500. I just bought the camera and watch last week and paid cash, so I don't have the receipts. There were no witnesses. I need the money fast please."
+    }
+  },
+  {
+    "label": "Claim on a lapsed policy",
+    "expected_route": "coverage_review",
+    "claim": {
+      "policy_number": "POL-3003",
+      "claimant_name": "Mei Lin",
+      "incident_date": "2026-10-03",
+      "reported_date": "2026-10-04",
+      "claimed_amount": 3200,
+      "description": "A storm blew several tiles off the roof and rain came into the upstairs bedroom. Roof repair $2,000 and ceiling repair $1,200. Photos attached."
+    }
+  }
+]

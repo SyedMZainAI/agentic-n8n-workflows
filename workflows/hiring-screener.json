@@ -1,0 +1,503 @@
+{
+  "id": "HiringScreener01",
+  "name": "AI Hiring Screener",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 1. Intake\nApplications arrive from the careers page / ATS as JSON.\nInvalid requests get a **400** with the reason.",
+        "height": 520,
+        "width": 640,
+        "color": 7
+      },
+      "id": "92b6f800-1e17-5d27-9c81-d48123ee7fb5",
+      "name": "Note: intake",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. AI screening\nThe model reads the CV and extracts **evidence** per must-have skill.\nOutput is forced into a fixed JSON schema.\nProtected characteristics are ignored.",
+        "height": 720,
+        "width": 380,
+        "color": 5
+      },
+      "id": "0984ce93-2bf4-5b4c-a406-6f86fb40f863",
+      "name": "Note: AI",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        600,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Decide & route\nScoring rules live in **code**, not in the prompt: auditable and identical for every candidate.\n\n* **Shortlist** → interview invite\n* **Human review** → recruiter queue\n* **Reject** → queued for recruiter sign-off, never sent automatically\n\n_Gmail / Slack steps are disabled until you add your own credentials._",
+        "height": 720,
+        "width": 900,
+        "color": 4
+      },
+      "id": "c2cf0236-bbdf-5952-b924-2535adb66415",
+      "name": "Note: decide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "hiring-screener",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "d1df370d-d2d7-55fc-9643-a4bad841bb38",
+      "name": "Webhook: new application",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "74c94019-1467-5d14-90cf-161cffc11902"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Validate the application and build the screening prompt.\n// Accepts { job: {title, must_have, nice_to_have, min_years}, candidate: {name, email, cv_text} }\nconst body = $json.body ?? $json;\nconst job = body.job ?? {};\nconst cand = body.candidate ?? {};\nconst list = (v) =>\n  Array.isArray(v) ? v.map(String).map((s) => s.trim()).filter(Boolean)\n  : String(v ?? '').split(/[,;\\n]/).map((s) => s.trim()).filter(Boolean);\n\nconst mustHave = list(job.must_have);\nconst niceToHave = list(job.nice_to_have);\nconst cv = String(cand.cv_text ?? '').trim();\n\nconst errors = [];\nif (cv.length < 40) errors.push('candidate.cv_text is required (plain-text CV, at least 40 characters)');\nif (!mustHave.length) errors.push('job.must_have needs at least one skill');\nif (errors.length) return [{ json: { valid: false, error: errors.join('; ') } }];\n\nconst prompt = [\n  '## Job',\n  `Title: ${job.title || 'Untitled role'}`,\n  `Must-have skills: ${mustHave.join('; ')}`,\n  `Nice-to-have skills: ${niceToHave.join('; ')}`,\n  `Minimum years of experience: ${Number(job.min_years || 0)}`,\n  '',\n  `Candidate name: ${cand.name || 'Unknown'}`,\n  '',\n  '## Candidate CV',\n  cv.slice(0, 12000),\n].join('\\n');\n\nreturn [{\n  json: {\n    valid: true,\n    application_id: 'APP-' + Date.now().toString(36).toUpperCase(),\n    received_at: new Date().toISOString(),\n    job: { title: job.title || 'Untitled role', must_have: mustHave, nice_to_have: niceToHave, min_years: Number(job.min_years || 0) },\n    candidate: { name: cand.name || 'Unknown', email: cand.email || '' },\n    prompt,\n  },\n}];\n"
+      },
+      "id": "9b109409-e9a3-511b-98d3-262a68ea288b",
+      "name": "Normalize application",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3357e1ee-3169-56ab-a3a7-5b5adfe1857a",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3645c39b-947c-57f2-8101-a1e6c13ea894",
+      "name": "Valid request?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { error: $json.error } }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "ac68e387-edad-5d38-8292-006c4c654a02",
+      "name": "Respond 400",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        660,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.prompt }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "HIRING_SCREENER\nYou are an experienced technical recruiter screening a CV against a job's requirements.\nRules:\n- Only count a skill as matched if the CV contains concrete evidence (a role, project or tool use). Quote that evidence briefly.\n- Estimate years of relevant professional experience from the CV's dates.\n- Ignore name, gender, age, nationality, photo, marital status and any other protected characteristic.\n- fit_score (0-100) is your overall judgement of fit for this role.\n- Be concise and factual. Do not invent experience that is not in the CV."
+            }
+          ]
+        }
+      },
+      "id": "430cd1c9-8802-589f-bc51-263bf0540b16",
+      "name": "AI: screen CV",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-6.1-terra"
+        },
+        "options": {
+          "temperature": 0
+        }
+      },
+      "id": "e37af5d4-2488-5acf-b1ba-76e7016a3f7b",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        640,
+        220
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "cedarDemoOpenAi1",
+          "name": "OpenAI"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"candidate_name\": \"Jane Doe\",\n  \"years_experience\": 4,\n  \"must_have_matches\": [\n    {\n      \"skill\": \"Python\",\n      \"evidence\": \"Built ETL pipelines in Python at Acme (2021-2024)\"\n    }\n  ],\n  \"missing_must_haves\": [\n    \"Kubernetes\"\n  ],\n  \"nice_to_have_matches\": [\n    \"AWS\"\n  ],\n  \"strengths\": [\n    \"Strong data engineering background\"\n  ],\n  \"concerns\": [\n    \"No production Kubernetes experience\"\n  ],\n  \"fit_score\": 72,\n  \"summary\": \"One-sentence summary of the candidate's fit.\"\n}"
+      },
+      "id": "e75a7385-5c6c-530c-a119-a2142a767965",
+      "name": "Screening schema",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        820,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Deterministic scoring on top of the AI's evidence extraction.\n// The AI reads the CV; the hiring rules (weights, thresholds) stay in code so they are\n// auditable and the same for every candidate. Rejections are never sent automatically.\nconst app = $('Normalize application').item.json;\nconst ai = $json.output ?? {};\nconst must = app.job.must_have;\n\nconst matched = (ai.must_have_matches ?? []).map((m) => m.skill);\nconst missing = Array.isArray(ai.missing_must_haves)\n  ? ai.missing_must_haves\n  : must.filter((s) => !matched.includes(s));\nconst coverage = must.length ? (must.length - missing.length) / must.length : 0;\nconst years = Number(ai.years_experience ?? 0);\nconst yearsScore = app.job.min_years ? Math.min(1, years / app.job.min_years) : 1;\nconst fit = Math.max(0, Math.min(100, Number(ai.fit_score ?? 0)));\n\nconst score = Math.round(50 * coverage + 30 * (fit / 100) + 20 * yearsScore);\n\nlet decision, reason;\nif (missing.length === 0 && score >= 75) {\n  decision = 'shortlist';\n  reason = 'Every must-have skill is evidenced in the CV';\n} else if (coverage < 0.5 && score < 50) {\n  decision = 'reject';\n  reason = `Missing ${missing.length} of ${must.length} must-have skills`;\n} else {\n  decision = 'human_review';\n  reason = missing.length\n    ? `Partial match - missing: ${missing.join(', ')}`\n    : 'Skills match but overall score is below the shortlist threshold';\n}\n\nconst nextAction = {\n  shortlist: 'Send interview invite',\n  human_review: 'Queued for recruiter review',\n  reject: 'Rejection queued for recruiter sign-off (never sent automatically)',\n}[decision];\n\nreturn [{\n  json: {\n    application_id: app.application_id,\n    candidate: app.candidate,\n    job_title: app.job.title,\n    decision,\n    score,\n    reason,\n    next_action: nextAction,\n    breakdown: {\n      must_have_coverage_pct: Math.round(coverage * 100),\n      ai_fit_score: fit,\n      years_experience: years,\n      years_required: app.job.min_years,\n    },\n    matched_skills: ai.must_have_matches ?? [],\n    missing_skills: missing,\n    nice_to_have: ai.nice_to_have_matches ?? [],\n    strengths: ai.strengths ?? [],\n    concerns: ai.concerns ?? [],\n    summary: ai.summary ?? '',\n    screened_at: new Date().toISOString(),\n  },\n}];\n"
+      },
+      "id": "6b69b4a3-fe6c-5c04-b753-db561c338380",
+      "name": "Score & decide",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "f7947214-1637-55b4-9982-4a5444015d49",
+      "name": "Respond with result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1280,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "e2b3b451-d33d-5d43-9b8c-d9a6fd4ef2a8",
+                    "leftValue": "={{ $json.decision }}",
+                    "rightValue": "shortlist",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Shortlist"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "8fa67aff-5852-5b71-91d7-fb2daf4fbc14",
+                    "leftValue": "={{ $json.decision }}",
+                    "rightValue": "human_review",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Human review"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "4b499cac-2669-5680-91ae-6b1b104bc998",
+                    "leftValue": "={{ $json.decision }}",
+                    "rightValue": "reject",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Reject"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "026c0daf-6f54-50c4-8076-330ed8bd49d2",
+      "name": "Route by decision",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1280,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.candidate.email }}",
+        "subject": "=Interview invitation: {{ $json.job_title }}",
+        "emailType": "text",
+        "message": "=Hi {{ $json.candidate.name }},\n\nThanks for applying for {{ $json.job_title }}. We'd love to schedule a 30-minute interview. Please pick a time here: https://cal.example/recruiting\n\nBest regards,\nThe Recruiting Team",
+        "options": {}
+      },
+      "id": "7d33156d-f4bc-50c1-bf51-9d57ba09207b",
+      "name": "Send interview invite",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1560,
+        -60
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#recruiting-review",
+          "mode": "name"
+        },
+        "text": "=:mag: *{{ $json.candidate.name }}* for *{{ $json.job_title }}* needs review (score {{ $json.score }}).\n{{ $json.reason }}\n{{ $json.summary }}",
+        "otherOptions": {}
+      },
+      "id": "c5d88998-1c1f-5e18-915a-fd0fce1dd9f3",
+      "name": "Notify recruiter",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1560,
+        100
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#recruiting-review",
+          "mode": "name"
+        },
+        "text": "=:x: Suggested rejection: *{{ $json.candidate.name }}* for *{{ $json.job_title }}* (score {{ $json.score }}). {{ $json.reason }}. Approve before any email is sent.",
+        "otherOptions": {}
+      },
+      "id": "5c574f49-970a-5e2d-b780-62a895da2434",
+      "name": "Queue rejection for sign-off",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1560,
+        260
+      ],
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "Webhook: new application": {
+      "main": [
+        [
+          {
+            "node": "Normalize application",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize application": {
+      "main": [
+        [
+          {
+            "node": "Valid request?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid request?": {
+      "main": [
+        [
+          {
+            "node": "AI: screen CV",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 400",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI: screen CV",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Screening schema": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI: screen CV",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI: screen CV": {
+      "main": [
+        [
+          {
+            "node": "Score & decide",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score & decide": {
+      "main": [
+        [
+          {
+            "node": "Respond with result",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Route by decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by decision": {
+      "main": [
+        [
+          {
+            "node": "Send interview invite",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify recruiter",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Queue rejection for sign-off",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "description": "Screens CVs against a job's must-have skills with an LLM, scores them with auditable rules and routes to shortlist / human review / reject."
+  }
+}

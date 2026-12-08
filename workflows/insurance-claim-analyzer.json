@@ -1,0 +1,553 @@
+{
+  "id": "ClaimAnalyzer001",
+  "name": "AI Insurance Claim Analyzer",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 1. Intake + policy rules\nDeterministic checks first: policy found and active on the incident date, early loss after policy start, claim frequency, late reporting.",
+        "height": 560,
+        "width": 640,
+        "color": 7
+      },
+      "id": "92b6f800-1e17-5d27-9c81-d48123ee7fb5",
+      "name": "Note: intake",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. AI analysis\nThe model reads the free-text description: claim type, itemised amounts, contradictions, red flags, missing documents and follow-up questions.",
+        "height": 760,
+        "width": 380,
+        "color": 5
+      },
+      "id": "0984ce93-2bf4-5b4c-a406-6f86fb40f863",
+      "name": "Note: AI",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        600,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Triage\nRisk score = policy-rule weights + AI red flags. Payout estimate = min(claim, cover limit) − deductible.\n\n* **Fast track** → approve & pay (low risk, ≤ $5k, complete)\n* **Adjuster review** → claims team\n* **SIU referral** → fraud investigators\n* **Coverage review** → humans confirm before any denial\n\n_Integration steps are disabled until you add credentials._",
+        "height": 760,
+        "width": 960,
+        "color": 4
+      },
+      "id": "7ba2fc14-9559-5d3c-aa39-cf84b086b64c",
+      "name": "Note: triage",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "claim-analyzer",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "be9ecd79-f6d3-588f-9bb3-b82529669ccf",
+      "name": "Webhook: new claim",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "fd1ebadc-460c-5a27-9d8d-23c01f51b000"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Validate the claim and run the deterministic policy rules.\n// In production this lookup is a call to the policy admin system; here it is a fictional\n// in-memory policy table so the demo runs anywhere.\nconst POLICIES = {\n  'POL-1001': { holder: 'Ayesha Khan', product: 'Home', status: 'active', start: '2025-03-01', end: '2027-02-28', deductible: 500,\n    coverage: { water_damage: 25000, theft: 10000, fire: 150000, storm: 40000 }, prior_claims: ['2026-02-11'] },\n  'POL-2002': { holder: 'Daniel Ortiz', product: 'Auto', status: 'active', start: '2026-11-20', end: '2027-11-19', deductible: 750,\n    coverage: { auto_collision: 30000, theft: 20000, fire: 20000, storm: 8000 }, prior_claims: [] },\n  'POL-3003': { holder: 'Mei Lin', product: 'Home', status: 'lapsed', start: '2024-06-01', end: '2025-05-31', deductible: 500,\n    coverage: { water_damage: 20000, theft: 8000, fire: 120000, storm: 30000 }, prior_claims: ['2024-12-02', '2025-03-18'] },\n  'POL-4004': { holder: 'Omar Siddiqui', product: 'Home', status: 'active', start: '2023-01-15', end: '2027-01-14', deductible: 1000,\n    coverage: { water_damage: 30000, theft: 15000, fire: 200000 }, prior_claims: ['2026-01-04', '2026-06-21', '2026-09-30'] },\n};\n\nconst b = $json.body ?? $json;\nconst errors = [];\nconst policyNo = String(b.policy_number ?? '').trim().toUpperCase();\nconst amount = Number(String(b.claimed_amount ?? '').replace(/[^\\d.]/g, ''));\nconst incident = String(b.incident_date ?? '').slice(0, 10);\nconst reported = String(b.reported_date ?? new Date().toISOString()).slice(0, 10);\nconst description = String(b.description ?? '').trim();\nif (!policyNo) errors.push('policy_number is required');\nif (!amount) errors.push('claimed_amount must be a number > 0');\nif (!/^\\d{4}-\\d{2}-\\d{2}$/.test(incident)) errors.push('incident_date must be YYYY-MM-DD');\nif (description.length < 30) errors.push('description must be at least 30 characters');\nif (errors.length) return [{ json: { valid: false, error: errors.join('; ') } }];\n\nconst policy = POLICIES[policyNo] ?? null;\nconst days = (a, z) => Math.round((new Date(z) - new Date(a)) / 86400000);\nconst flags = [];\nif (!policy) flags.push({ code: 'POLICY_NOT_FOUND', weight: 40, detail: `No policy ${policyNo}` });\nelse {\n  if (policy.status !== 'active' || incident < policy.start || incident > policy.end)\n    flags.push({ code: 'POLICY_INACTIVE', weight: 0, detail: `Policy ${policy.status}, valid ${policy.start} to ${policy.end}` });\n  if (days(policy.start, incident) >= 0 && days(policy.start, incident) <= 30)\n    flags.push({ code: 'EARLY_LOSS', weight: 20, detail: `Loss ${days(policy.start, incident)} days after policy start` });\n  const recent = policy.prior_claims.filter((d) => days(d, incident) <= 365 && days(d, incident) >= 0);\n  if (recent.length >= 2) flags.push({ code: 'FREQUENT_CLAIMS', weight: 15, detail: `${recent.length} claims in the previous 12 months` });\n}\nconst lag = days(incident, reported);\nif (lag > 30) flags.push({ code: 'LATE_REPORT', weight: 10, detail: `Reported ${lag} days after the incident` });\nif (lag < 0) flags.push({ code: 'DATE_ERROR', weight: 10, detail: 'Reported before the incident date' });\n\nconst prompt = [\n  '## Claim',\n  `Policy: ${policyNo} (${policy?.product ?? 'unknown product'})`,\n  `Claimant: ${b.claimant_name ?? policy?.holder ?? 'Unknown'}`,\n  `Incident date: ${incident}`,\n  `Reported date: ${reported}`,\n  `Claimed amount: $${amount.toFixed(2)}`,\n  '',\n  '## Claim description',\n  description.slice(0, 8000),\n].join('\\n');\n\nreturn [{\n  json: {\n    valid: true,\n    claim_ref: 'CLM-' + String(Date.now()).slice(-6),\n    policy_number: policyNo,\n    policy,\n    claimant_name: b.claimant_name ?? policy?.holder ?? 'Unknown',\n    incident_date: incident,\n    reported_date: reported,\n    claimed_amount: amount,\n    rule_flags: flags,\n    prompt,\n  },\n}];\n"
+      },
+      "id": "46cc5386-b759-5739-9f32-7fc221b544ba",
+      "name": "Validate & check policy",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "96351cb9-0ad1-51a2-b293-93ee6c147503",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b92f2c7a-ef04-53fc-b22d-02c497d545b8",
+      "name": "Valid claim?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { error: $json.error } }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "ac68e387-edad-5d38-8292-006c4c654a02",
+      "name": "Respond 400",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        660,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.prompt }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "CLAIMS_ANALYZER\nYou are an insurance claims analyst. Read the claim and extract facts; do not decide payment.\n- claim_type: one of water_damage, theft, fire, storm, auto_collision, other.\n- List each claimed item with its amount if amounts are given.\n- consistency_issues: contradictions inside the claim (dates, amounts, sequence of events).\n- fraud_indicators: only concrete red flags present in the text (e.g. no receipts for expensive items, items bought days before the loss, pressure for fast payment). Never infer fraud from the claimant's name, nationality or writing style.\n- missing_information and questions_for_claimant: what an adjuster would need next."
+            }
+          ]
+        }
+      },
+      "id": "83ea7079-9e57-51a7-ae71-79e6f6cd5f88",
+      "name": "AI: analyze claim",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-6.1-terra"
+        },
+        "options": {
+          "temperature": 0
+        }
+      },
+      "id": "e37af5d4-2488-5acf-b1ba-76e7016a3f7b",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        640,
+        240
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "cedarDemoOpenAi1",
+          "name": "OpenAI"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"claim_type\": \"water_damage\",\n  \"incident_summary\": \"A burst pipe under the kitchen sink flooded the kitchen.\",\n  \"claimed_items\": [\n    {\n      \"item\": \"Laminate flooring\",\n      \"amount\": 2400\n    }\n  ],\n  \"consistency_issues\": [],\n  \"fraud_indicators\": [],\n  \"severity\": \"medium\",\n  \"missing_information\": [\n    \"Plumber's report\"\n  ],\n  \"questions_for_claimant\": [\n    \"Can you share the plumber's invoice?\"\n  ]\n}"
+      },
+      "id": "b6141196-6a4c-53ae-a8d4-5a69ffc4c3e8",
+      "name": "Claim schema",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        820,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Combine policy rules + AI findings into a risk score, payout estimate and route.\nconst c = $('Validate & check policy').item.json;\nconst ai = $json.output ?? {};\nconst policy = c.policy;\n\nconst type = ai.claim_type ?? 'other';\nconst limit = policy?.coverage?.[type] ?? 0;\nconst inactive = c.rule_flags.some((f) => f.code === 'POLICY_INACTIVE' || f.code === 'POLICY_NOT_FOUND');\nconst covered = !inactive && limit > 0;\n\nconst ruleRisk = c.rule_flags.reduce((s, f) => s + f.weight, 0);\nconst aiRisk = 15 * (ai.fraud_indicators ?? []).length + 10 * (ai.consistency_issues ?? []).length;\nconst risk = Math.min(100, ruleRisk + aiRisk);\n\nconst deductible = policy?.deductible ?? 0;\nconst payout = covered ? Math.max(0, Math.min(c.claimed_amount, limit) - deductible) : 0;\nconst missing = ai.missing_information ?? [];\n\nlet route, reason;\nif (!covered) {\n  route = 'coverage_review';\n  reason = inactive ? 'Policy not active on the incident date' : `\"${type}\" is not covered by this ${policy?.product ?? ''} policy`;\n} else if (risk >= 50) {\n  route = 'siu_referral';\n  reason = `High risk score (${risk}): ${[...c.rule_flags.map((f) => f.detail), ...(ai.fraud_indicators ?? [])].slice(0, 3).join('; ')}`;\n} else if (risk < 20 && c.claimed_amount <= 5000 && missing.length === 0) {\n  route = 'fast_track';\n  reason = 'Low risk, small amount, complete information';\n} else {\n  route = 'adjuster_review';\n  reason = missing.length ? `Needs: ${missing.join(', ')}` : `Amount or risk (${risk}) above fast-track limits`;\n}\n\nconst nextAction = {\n  fast_track: 'Approve and schedule payment',\n  adjuster_review: 'Assign to a claims adjuster',\n  siu_referral: 'Refer to the Special Investigations Unit',\n  coverage_review: 'Coverage team to confirm before any denial letter',\n}[route];\n\nreturn [{\n  json: {\n    claim_ref: c.claim_ref,\n    policy_number: c.policy_number,\n    claimant_name: c.claimant_name,\n    route,\n    reason,\n    next_action: nextAction,\n    risk_score: risk,\n    claim_type: type,\n    severity: ai.severity ?? 'unknown',\n    claimed_amount: c.claimed_amount,\n    coverage_limit: limit,\n    deductible,\n    payout_estimate: payout,\n    incident_summary: ai.incident_summary ?? '',\n    claimed_items: ai.claimed_items ?? [],\n    rule_flags: c.rule_flags,\n    fraud_indicators: ai.fraud_indicators ?? [],\n    consistency_issues: ai.consistency_issues ?? [],\n    missing_information: missing,\n    questions_for_claimant: ai.questions_for_claimant ?? [],\n    analyzed_at: new Date().toISOString(),\n  },\n}];\n"
+      },
+      "id": "b8e286ef-e003-5377-a280-0bf697f72406",
+      "name": "Risk, payout & route",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "8b0186b6-7cdb-507c-a5cd-c8fcbc6f6f64",
+      "name": "Respond with assessment",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1280,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "db776f56-9367-5c16-8544-21cbcd1c9952",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "fast_track",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Fast track"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "50610c3b-8535-5a41-8836-f00fe29616be",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "adjuster_review",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Adjuster"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "43e95896-ced6-5e72-af8e-1f379daace0e",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "siu_referral",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "SIU referral"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "1df8575e-77a8-50d3-b9b7-40078d2726ed",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "coverage_review",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Coverage review"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e2f9fbab-0240-5338-9485-8f86f38e9f0a",
+      "name": "Route claim",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1280,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://claims.example.com/api/payments",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "90621636-19f6-5d01-ac97-6ce7c26254b2",
+      "name": "Approve & schedule payment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1580,
+        -100
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#claims-adjusters",
+          "mode": "name"
+        },
+        "text": "=:clipboard: {{ $json.claim_ref }} ({{ $json.claim_type }}, ${{ $json.claimed_amount }}) needs an adjuster. {{ $json.reason }}",
+        "otherOptions": {}
+      },
+      "id": "f3f2dd06-6eca-56f3-8d41-68e53f7de86d",
+      "name": "Assign adjuster",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1580,
+        60
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "sendTo": "siu@insurer.example",
+        "subject": "=SIU referral {{ $json.claim_ref }} (risk {{ $json.risk_score }})",
+        "emailType": "text",
+        "message": "=Claim {{ $json.claim_ref }} on policy {{ $json.policy_number }} scored {{ $json.risk_score }}/100.\nFlags: {{ $json.fraud_indicators.join('; ') }}\nReason: {{ $json.reason }}",
+        "options": {}
+      },
+      "id": "45e53a94-1acb-59bd-b930-b1ef2d812026",
+      "name": "Refer to SIU",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1580,
+        220
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#claims-coverage",
+          "mode": "name"
+        },
+        "text": "=:warning: {{ $json.claim_ref }}: {{ $json.reason }}. Please confirm before any denial letter.",
+        "otherOptions": {}
+      },
+      "id": "73a3fd42-90ea-5e3a-9537-7d18876df5df",
+      "name": "Coverage review",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1580,
+        380
+      ],
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "Webhook: new claim": {
+      "main": [
+        [
+          {
+            "node": "Validate & check policy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate & check policy": {
+      "main": [
+        [
+          {
+            "node": "Valid claim?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid claim?": {
+      "main": [
+        [
+          {
+            "node": "AI: analyze claim",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 400",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI: analyze claim",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim schema": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI: analyze claim",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI: analyze claim": {
+      "main": [
+        [
+          {
+            "node": "Risk, payout & route",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Risk, payout & route": {
+      "main": [
+        [
+          {
+            "node": "Respond with assessment",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Route claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route claim": {
+      "main": [
+        [
+          {
+            "node": "Approve & schedule payment",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Assign adjuster",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Refer to SIU",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Coverage review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "description": "Combines policy rules with LLM reading of the claim to score fraud risk, estimate payout and route to fast-track / adjuster / SIU / coverage review."
+  }
+}

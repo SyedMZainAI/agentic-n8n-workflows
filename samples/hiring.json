@@ -1,0 +1,28 @@
+{
+  "job": {
+    "title": "AI Automation Engineer",
+    "must_have": ["Python", "n8n", "LLM", "SQL"],
+    "nice_to_have": ["Docker", "AWS", "JavaScript"],
+    "min_years": 3
+  },
+  "candidates": [
+    {
+      "name": "Sara Malik",
+      "email": "sara.malik@example.com",
+      "label": "Strong match",
+      "cv_text": "Sara Malik\nAutomation Engineer\n\nEXPERIENCE\nSenior Automation Engineer, Northbeam Logistics (2021 - present)\n- Built 40+ n8n workflows that automate invoicing, onboarding and support triage, saving ~120 hours/month\n- Designed LLM agents with OpenAI and LangChain for email classification and RAG-based internal search\n- Wrote Python services (FastAPI) and SQL reporting on Postgres\n- Deployed everything with Docker on AWS (ECS, S3, Lambda)\n\nData Analyst, Brightlane Retail (2019 - 2021)\n- SQL dashboards in BigQuery, Python scripts for weekly forecasting\n\nSKILLS\nPython, SQL, n8n, LLMs (OpenAI, LangChain, RAG), Docker, AWS, JavaScript/TypeScript\n\nEDUCATION\nBSc Computer Science"
+    },
+    {
+      "name": "Bilal Ahmed",
+      "email": "bilal.ahmed@example.com",
+      "label": "Partial match",
+      "cv_text": "Bilal Ahmed\nBackend Developer\n\nEXPERIENCE\nBackend Developer, Corvid Fintech (2022 - present)\n- Python (Django) APIs for payments, PostgreSQL schema design and SQL optimisation\n- Prototyped a GPT-based support bot (prompt engineering, OpenAI API)\n- Containerised services with Docker\n\nJunior Developer, Pixelworks Studio (2021 - 2022)\n- JavaScript and React front-ends\n\nSKILLS\nPython, Django, SQL, Docker, JavaScript, React"
+    },
+    {
+      "name": "Hamza Iqbal",
+      "email": "hamza.iqbal@example.com",
+      "label": "Weak match",
+      "cv_text": "Hamza Iqbal\nGraphic Designer\n\nEXPERIENCE\nGraphic Designer, Studio Nine (2023 - present)\n- Brand identities, social media creatives and print layouts in Figma and Adobe Illustrator\n- Presented concepts to clients in weekly workshops\n\nDesign Intern, Fold Agency (2022 - 2023)\n- Packaging and poster design\n\nSKILLS\nFigma, Illustrator, Photoshop, typography, branding"
+    }
+  ]
+}

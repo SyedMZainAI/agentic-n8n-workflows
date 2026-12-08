@@ -1,0 +1,73 @@
+name: e2e
+
+# Starts the real stack (n8n + demo model + portal) with Docker, runs the end-to-end tests,
+# and - when started manually with "capture" - records the README screenshots and demo video.
+on:
+  push:
+    paths-ignore: ["docs/**", "**.md"]
+  workflow_dispatch:
+    inputs:
+      capture:
+        description: "Record screenshots + demo video and commit them to docs/"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start stack
+        run: |
+          docker compose up -d
+          for i in $(seq 1 90); do
+            curl -sf http://localhost:5678/healthz >/dev/null && curl -sf http://localhost:8080/ >/dev/null && break
+            sleep 2
+          done
+          docker compose ps -a
+          docker compose logs setup
+          docker compose exec -T n8n n8n --version
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest
+
+      - name: End-to-end tests
+        run: E2E_BASE_URL=http://localhost:8080 pytest tests/test_e2e.py -v
+
+      - name: Capture screenshots and demo video
+        if: github.event_name == 'workflow_dispatch' && inputs.capture
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          python scripts/capture.py
+          ffmpeg -y -loglevel error -i docs/demo.webm -vf "setpts=PTS/1.3,fps=30" -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p -movflags +faststart docs/demo.mp4
+          ffmpeg -y -loglevel error -i docs/demo.mp4 -vf "fps=6,scale=900:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer:bayer_scale=4" docs/demo.gif
+          rm docs/demo.webm
+          ls -la docs
+
+      - name: Commit captures
+        if: github.event_name == 'workflow_dispatch' && inputs.capture
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/
+          git commit -m "Update README screenshots and demo video [skip ci]" || echo "nothing to commit"
+          git push
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail=200
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures
+          path: docs/
+          if-no-files-found: ignore
